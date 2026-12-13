@@ -34,7 +34,7 @@ h2{font-weight:900;margin:.3em 0;font-size:1.5rem}h3{font-weight:900;margin:1.2e
 .kid-row{display:flex;gap:16px;justify-content:center;margin:20px 0}
 .kid-card{border:0;background:#fff;border-radius:28px;padding:20px 24px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;font:inherit;min-width:140px}
 .kid-card:active,.btn:active,.island:active,.opt:active,.key:active,.tile:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.08)}
-.big-avatar{font-size:4.2rem;line-height:1}.big-avatar.sm{font-size:3rem}.kid-name{font-size:1.3rem;font-weight:900}
+.big-avatar{font-size:4.2rem;line-height:1}.kid-photo{width:68px;height:68px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15);flex:none}.kid-photo.lg{width:92px;height:92px;display:block;margin:0 auto 6px}.big-avatar.sm{font-size:3rem}.kid-name{font-size:1.3rem;font-weight:900}
 .dots{display:flex;gap:12px;justify-content:center;margin:18px 0}.dot{width:18px;height:18px;border-radius:50%;background:#e8dccf}.dot.on{background:var(--orange)}
 .keypad{display:grid;grid-template-columns:repeat(3,76px);gap:12px;justify-content:center}
 .key{height:66px;border:0;border-radius:20px;background:#fff;font:inherit;font-size:1.6rem;font-weight:900;box-shadow:var(--shadow);cursor:pointer;color:var(--ink)}
@@ -313,6 +313,9 @@ window.KL_DATA = {
     });
     if (parts.length) requestAnimationFrame(tick); else { running = false; cx.clearRect(0, 0, cv.width, cv.height); }
   }
+  function face(k, size) {
+    return /^data:image\/jpeg;base64,/.test(k.photo || '') ? '<img class="kid-photo ' + size + '" src="' + esc(k.photo) + '" alt="">' : '<span class="big-avatar' + (size === 'sm' ? ' sm' : '') + '">' + esc(k.avatar) + '</span>';
+  }
   // ---------- Khung giao diện ----------
   function topbar(back) {
     return '<div class="topbar">' + (back ? '<button class="icon-btn" data-go="' + back + '" aria-label="Quay lại">⬅️</button>' : '<span></span>') +
@@ -347,9 +350,9 @@ window.KL_DATA = {
       var c = kid(ui.pinFor), dots = '';
       for (var i = 0; i < 6; i++) dots += '<span class="dot' + (i < ui.pin.length ? ' on' : '') + '"></span>';
       var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⬅️', '0', '✖️'].map(function (k) { return '<button class="key" data-key="' + k + '">' + k + '</button>'; }).join('');
-      return topbar() + '<div class="screen center"><div class="big-avatar">' + esc(c.avatar) + '</div><h2>' + esc(c.name) + ' ơi, nhập mã bí mật nhé!</h2><div class="dots">' + dots + '</div><div class="keypad">' + keys + '</div></div>';
+      return topbar() + '<div class="screen center"><div>' + face(c, 'lg') + '</div><h2>' + esc(c.name) + ' ơi, nhập mã bí mật nhé!</h2><div class="dots">' + dots + '</div><div class="keypad">' + keys + '</div></div>';
     }
-    var cards = S.kids.map(function (c) { return '<button class="kid-card" data-kid="' + esc(c.id) + '"><span class="big-avatar">' + esc(c.avatar) + '</span><span class="kid-name">' + esc(c.name) + '</span></button>'; }).join('');
+    var cards = S.kids.map(function (c) { return '<button class="kid-card" data-kid="' + esc(c.id) + '">' + face(c, 'lg') + '<span class="kid-name">' + esc(c.name) + '</span></button>'; }).join('');
     return topbar() + '<div class="screen center">' + owl('Chào các bạn nhỏ! Ai đang muốn khám phá hôm nay?') + '<div class="kid-row">' + cards + '</div><button class="link-btn" data-act="reload-kids">🔄 Tải lại danh sách</button></div>';
   }
   function loadKids() {
@@ -386,7 +389,7 @@ window.KL_DATA = {
     var myBadges = (m.badges || []).slice(-3).map(function (code) { var b = D.badgeInfo[code] || { icon: '🏅', name: code }; return '<span class="badge-mini" title="' + esc(b.name) + '">' + b.icon + '</span>'; }).join('') || '0';
     var unread = ui.inbox ? Math.max(0, ui.inbox.length - S.inboxSeen) : 0;
     return topbar() + '<div class="screen">' +
-      '<div class="hello"><span class="big-avatar sm">' + esc(m.avatar) + '</span><div><h2>Chào ' + esc(m.name) + '!</h2><p class="muted">Hôm nay mình học gì nhỉ?</p></div></div>' +
+      '<div class="hello">' + face(m, 'sm') + '<div><h2>Chào ' + esc(m.name) + '!</h2><p class="muted">Hôm nay mình học gì nhỉ?</p></div></div>' +
       '<div class="wallet-card" data-go="wallet"><div class="label">Ví thưởng của con</div><div class="amount">' + money(w.balance) + '</div>' +
       '<div class="progress"><div class="bar" style="width:' + pct + '%"></div></div><div class="muted small">' + (pct >= 100 ? '🎉 Đã đủ ' + money(min) + ', có thể đổi thưởng!' : 'Còn ' + money(min - (w.available || 0)) + ' nữa là đổi được thưởng') + '</div></div>' +
       '<div class="stat-row"><div class="stat"><b>' + (st.total || 0) + '</b><span>câu đã làm</span></div><div class="stat"><b>' + (st.rate || 0) + '%</b><span>trả lời đúng</span></div><div class="stat" data-go="badges"><b>' + myBadges + '</b><span>huy hiệu</span></div></div>' +
