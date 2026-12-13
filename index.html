@@ -93,6 +93,8 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .saving{font-size:.85rem;color:var(--muted);text-align:center;margin:6px 0}
 .offline{background:#ffe9e0;color:#9a3412;border-radius:14px;padding:8px 12px;margin:6px 0;font-size:.9rem;text-align:center}
 .rw{display:inline-block;margin-left:4px}
+.q-img{margin:0 0 12px;text-align:center}.q-img img{max-width:100%;max-height:220px;border-radius:16px;object-fit:contain;background:#faf5ee}
+.q-img figcaption{font-size:.68rem;color:var(--muted);margin-top:4px;line-height:1.3}
 </style>
 </head>
 <body>
@@ -407,11 +409,12 @@ window.KL_DATA = {
       if (!res.ok) { toast(res.message || 'Chưa lấy được câu hỏi'); return go('home'); }
       if (!res.questions.length) { toast('Chủ đề này chưa có câu hỏi, con chọn đảo khác nhé'); return go('map'); }
       ui.round = { id: res.roundId, salt: res.salt, mode: mode, qs: res.questions, i: 0, attempt: 1, answered: {}, ok: 0, earned: 0, t0: Date.now() };
-      go('quiz');
+      preloadImg(res.questions[1]); go('quiz');
     }, function () { ui.busy = ''; netError(); go('home'); });
   }
 
   // C4. Màn chơi
+  function preloadImg(q) { if (q && q.img && /^https:/.test(q.img)) { var im = new Image(); im.src = q.img; } }
   function vQuiz() {
     var r = ui.round, q = r.qs[r.i], t = topic(q.topic), done = r.answered[r.i], sec = q.sec || (q.sec = unveil(q, r.salt));
     var body = '';
@@ -437,7 +440,7 @@ window.KL_DATA = {
     return topbar('home') + '<div class="screen">' +
       '<div class="q-head"><span class="chip" style="--c:' + t.color + '">' + t.icon + ' ' + esc(t.name) + '</span><span class="chip">' + (D.levelNames[q.level] || '') + ' · ' + money(q.reward) + '</span><span class="muted">Câu ' + (r.i + 1) + '/' + r.qs.length + '</span></div>' +
       '<div class="q-progress"><div style="width:' + Math.round(r.i * 100 / r.qs.length) + '%"></div></div>' +
-      '<div class="q-card"><p class="q-text">' + esc(q.q) + '</p>' + (q.say ? '<div class="row say-row"><button class="btn ghost small" data-say="' + esc(q.say) + '">🔈 Nghe đọc</button><button class="btn ghost small" data-say-slow="' + esc(q.say) + '">🐢 Đọc chậm</button></div>' : '') + (q.asOf ? '<p class="muted small">Thông tin tính đến ' + esc(String(q.asOf).slice(0, 10).split('-').reverse().join('/')) + '</p>' : '') + '</div>' +
+      '<div class="q-card">' + (q.img ? '<figure class="q-img"><img src="' + esc(q.img) + '" alt="" loading="eager" onerror="this.parentNode.style.display=\'none\'">' + (q.imgCredit ? '<figcaption>Ảnh: ' + esc(q.imgCredit) + '</figcaption>' : '') + '</figure>' : '') + '<p class="q-text">' + esc(q.q) + '</p>' + (q.say ? '<div class="row say-row"><button class="btn ghost small" data-say="' + esc(q.say) + '">🔈 Nghe đọc</button><button class="btn ghost small" data-say-slow="' + esc(q.say) + '">🐢 Đọc chậm</button></div>' : '') + (q.asOf ? '<p class="muted small">Thông tin tính đến ' + esc(String(q.asOf).slice(0, 10).split('-').reverse().join('/')) + '</p>' : '') + '</div>' +
       '<div id="judge" class="judge hidden">🥁 Đang chấm...</div>' + body + fb +
       '<button class="report" data-act="report">🚩 Báo câu sai</button></div>';
   }
@@ -551,9 +554,15 @@ window.KL_DATA = {
       case 'logout': if (S.token) api('logout').catch(function () {}); return logoutLocal();
       case 'reload-kids': S.kids = null; return render();
       case 'submit-input': var v = document.getElementById('ans').value; if (!v.trim()) return toast('Con nhập đáp án nhé'); return answer(v);
-      case 'next': if (ui.round.i + 1 < ui.round.qs.length) { ui.round.i++; ui.round.attempt = 1; ui.round.qStart = Date.now(); return go('quiz'); } return finishRound();
+      case 'next': if (ui.round.i + 1 < ui.round.qs.length) { ui.round.i++; preloadImg(ui.round.qs[ui.round.i + 1]); ui.round.attempt = 1; ui.round.qStart = Date.now(); return go('quiz'); } return finishRound();
       case 'retry': ui.round.attempt = 2; delete ui.round.answered[ui.round.i]; ui.round.qStart = Date.now(); return render();
-      case 'report': return toast('Cảm ơn con! Cha sẽ kiểm tra câu này.');
+      case 'report':
+        var rr = ui.round, rq = rr && rr.qs[rr.i];
+        if (!rq) return;
+        if (rq.reported) return toast('Con đã báo câu này rồi, cảm ơn con!');
+        rq.reported = true;
+        api('report', { roundId: rr.id, i: rq.i }).catch(function () {});
+        return toast('Cảm ơn con! Cha sẽ kiểm tra câu này.');
       case 'redeem': return redeem();
     }
   });
