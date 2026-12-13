@@ -87,6 +87,7 @@ table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;ove
 .cfg{display:flex;align-items:center;gap:10px;margin:6px 0}.cfg input{font-size:1rem;padding:8px 12px}
 @media (min-width:760px){#app{max-width:720px}.island-grid{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.say-row{margin-top:8px}.say-row .btn{flex:0 1 auto}
 
 </style>
 </head>
@@ -300,10 +301,26 @@ window.KL_DATA = {
     win: function () { tone([523, 659, 784, 1047, 784, 1047], 0.12, 'triangle'); },
     badge: function () { tone([784, 988, 1175, 1568], 0.1, 'triangle'); }
   };
-  function speak(text) {
+  // Chọn giọng tiếng Anh tốt nhất có trên máy (chất lượng phụ thuộc thiết bị)
+  var enVoice = null;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return;
+    var vs = window.speechSynthesis.getVoices().filter(function (v) { return /^en[-_]/i.test(v.lang); });
+    if (!vs.length) return;
+    var prefer = [/enhanced|premium|neural|natural/i, /samantha|ava|allison|susan|karen|daniel/i, /google us english|google uk english/i, /aria|jenny|zira|libby|sonia/i];
+    var score = function (v) { var s = 0; prefer.forEach(function (re, i) { if (re.test(v.name)) s += 10 - i; }); if (/en[-_]US/i.test(v.lang)) s += 2; if (v.localService) s += 1; return s; };
+    vs.sort(function (a, b) { return score(b) - score(a); });
+    enVoice = vs[0];
+  }
+  if ('speechSynthesis' in window) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
+  function speak(text, slow) {
     if (!('speechSynthesis' in window)) { toast('Máy này chưa hỗ trợ đọc tiếng Anh'); return; }
-    var u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 0.8;
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+    if (!enVoice) pickVoice();
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = enVoice ? enVoice.lang : 'en-US'; if (enVoice) u.voice = enVoice;
+    u.rate = slow ? 0.45 : 0.7; u.pitch = 1.05; u.volume = 1;
+    setTimeout(function () { window.speechSynthesis.speak(u); }, 60); // iOS cần nghỉ ngắn sau cancel()
   }
 
   // ---------- Hiệu ứng pháo giấy (tự viết) ----------
@@ -413,7 +430,7 @@ window.KL_DATA = {
     return topbar('home') + '<div class="screen">' +
       '<div class="q-head"><span class="chip" style="--c:' + t.color + '">' + t.icon + ' ' + t.name + '</span><span class="chip">' + D.levelNames[q.level] + ' · ' + money(S.rewards[q.level]) + '</span><span class="muted">Câu ' + (r.i + 1) + '/' + r.qs.length + '</span></div>' +
       '<div class="q-progress"><div style="width:' + Math.round(r.i * 100 / r.qs.length) + '%"></div></div>' +
-      '<div class="q-card"><p class="q-text">' + esc(q.q) + '</p>' + (q.say ? '<button class="btn ghost small" data-say="' + esc(q.say) + '">🔈 Nghe đọc</button>' : '') + (q.asOf ? '<p class="muted small">Thông tin tính đến ' + q.asOf.split('-').reverse().join('/') + '</p>' : '') + '</div>' +
+      '<div class="q-card"><p class="q-text">' + esc(q.q) + '</p>' + (q.say ? '<div class="row say-row"><button class="btn ghost small" data-say="' + esc(q.say) + '">🔈 Nghe đọc</button><button class="btn ghost small" data-say-slow="' + esc(q.say) + '">🐢 Đọc chậm</button></div>' : '') + (q.asOf ? '<p class="muted small">Thông tin tính đến ' + q.asOf.split('-').reverse().join('/') + '</p>' : '') + '</div>' +
       '<div id="judge" class="judge hidden">🥁 Đang chấm...</div>' + body + fb +
       '<button class="report" data-act="report">🚩 Báo câu sai</button></div>';
   }
@@ -558,7 +575,8 @@ window.KL_DATA = {
     }
     if (d.start) { SND.tap(); ui.round = buildRound(ui.child, d.start); ui.screen = 'quiz'; return render(); }
     if (d.ans !== undefined) return answer(d.ans);
-    if (d.say) return speak(d.say);
+    if (d.say) return speak(d.say, false);
+    if (d.saySlow) return speak(d.saySlow, true);
     if (d.fill) { var a = document.getElementById('amt'); a.value = d.fill; showLeft(); return; }
     if (d.tab) { ui.adminTab = d.tab; return render(); }
     if (d.approve) return approve(d.approve);
