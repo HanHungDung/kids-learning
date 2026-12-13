@@ -486,10 +486,10 @@ window.KL_DATA = {
     if (!ui.wallet) return topbar('home') + '<div class="screen"><div class="wallet-card"><div class="label">Số dư</div><div class="amount">' + money(w.balance) + '</div></div><p class="saving"><span class="spin"></span> Đang tải lịch sử...</p></div>';
     var p = ui.wallet.pending, av = w.available || 0;
     var hist = ui.wallet.history.map(function (t) {
-      return '<li><span>' + (t.type === 'REWARD' ? '⭐ Trả lời đúng' : t.type === 'REDEEM' ? '🎁 Đổi thưởng' : '✍️ Bố điều chỉnh') + '<small>' + new Date(t.at).toLocaleString('vi-VN') + '</small></span><b class="' + (t.amount < 0 ? 'neg' : 'pos') + '">' + (t.amount > 0 ? '+' : '') + money(t.amount) + '</b></li>';
+      return '<li><span>' + (t.type === 'REWARD' ? '⭐ Trả lời đúng' : t.type === 'REDEEM' ? '🎁 Đổi thưởng' : '✍️ Cha điều chỉnh') + '<small>' + new Date(t.at).toLocaleString('vi-VN') + '</small></span><b class="' + (t.amount < 0 ? 'neg' : 'pos') + '">' + (t.amount > 0 ? '+' : '') + money(t.amount) + '</b></li>';
     }).join('') || '<li class="muted">Chưa có giao dịch nào.</li>';
     var form;
-    if (p) form = '<div class="notice">⏳ Con đã xin đổi <b>' + money(p.amount) + '</b>. Bố đang duyệt nhé!</div>';
+    if (p) form = '<div class="notice">⏳ Con đã xin đổi <b>' + money(p.amount) + '</b>. Cha đang duyệt nhé!</div>';
     else if (av < min) form = '<button class="btn big" disabled>🔒 ĐỔI THƯỞNG (cần ít nhất ' + money(min) + ')</button>';
     else form = '<div class="redeem"><label>Con muốn đổi bao nhiêu?</label><div class="quick">' +
       [50000, 100000].filter(function (v) { return v >= min && v <= av; }).map(function (v) { return '<button class="btn ghost small" data-fill="' + v + '">' + money(v) + '</button>'; }).join('') +
@@ -502,10 +502,10 @@ window.KL_DATA = {
     if (!v || v < min) return toast('Số tiền đổi ít nhất là ' + money(min));
     if (v % step) return toast('Số tiền phải tròn ' + money(step));
     if (v > (m.wallet.available || 0)) return toast('Con chưa đủ tiền để đổi số này');
-    ui.busy = 'Đang gửi yêu cầu cho Bố...'; render();
+    ui.busy = 'Đang gửi yêu cầu cho Cha...'; render();
     api('redeem', { amount: v }).then(function (res) {
       ui.busy = '';
-      if (res.ok) { S.me = res.me; save(); SND.win(); confetti(80, ['🎁', '⭐']); toast('Đã gửi cho Bố! Bố sẽ duyệt sớm nhé.'); openWallet(); }
+      if (res.ok) { S.me = res.me; save(); SND.win(); confetti(80, ['🎁', '⭐']); toast('Đã gửi cho Cha! Cha sẽ duyệt sớm nhé.'); openWallet(); }
       else { toast(res.message || 'Chưa gửi được'); openWallet(); }
     }, function () { ui.busy = ''; netError(); render(); });
   }
@@ -553,7 +553,7 @@ window.KL_DATA = {
       case 'submit-input': var v = document.getElementById('ans').value; if (!v.trim()) return toast('Con nhập đáp án nhé'); return answer(v);
       case 'next': if (ui.round.i + 1 < ui.round.qs.length) { ui.round.i++; ui.round.attempt = 1; ui.round.qStart = Date.now(); return go('quiz'); } return finishRound();
       case 'retry': ui.round.attempt = 2; delete ui.round.answered[ui.round.i]; ui.round.qStart = Date.now(); return render();
-      case 'report': return toast('Cảm ơn con! Bố sẽ kiểm tra câu này.');
+      case 'report': return toast('Cảm ơn con! Cha sẽ kiểm tra câu này.');
       case 'redeem': return redeem();
     }
   });
