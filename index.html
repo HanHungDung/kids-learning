@@ -138,6 +138,7 @@ window.KL_DATA = {
   'use strict';
   var D = window.KL_DATA;
   var KEY = 'kl_v3';
+  var APP_VER = '8.0.1';
   var $app = document.getElementById('app');
 
   // ---------- Trạng thái lưu trên máy (không có tiền, không có đáp án) ----------
@@ -146,6 +147,7 @@ window.KL_DATA = {
   if (S.sound === undefined) S.sound = true;
   S.queue = S.queue || [];        // các câu trả lời chưa gửi xong lên máy chủ
   S.inboxSeen = S.inboxSeen || 0; // số thư đã đọc
+  S.meFresh = false;              // 8.0.1: đã lấy hồ sơ mới từ máy chủ trong lần mở này chưa
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   try { localStorage.removeItem('kl_demo_v1'); } catch (e) {} // dọn dữ liệu bản demo cũ
 
@@ -374,14 +376,14 @@ window.KL_DATA = {
     ui.busy = 'Đang kiểm tra mã...'; render();
     api('login', { userId: uid, pin: pin, device: (navigator.userAgent || '').slice(0, 60) }).then(function (res) {
       ui.busy = ''; ui.pin = '';
-      if (res.ok) { S.token = res.token; S.me = res.me; S.sound = res.me.sound !== false; S.inboxSeen = 0; save(); ui.pinFor = null; ui.screen = 'home'; SND.win(); render(); refreshInbox(); }
+      if (res.ok) { S.token = res.token; S.me = res.me; S.meFresh = true; S.sound = res.me.sound !== false; S.inboxSeen = 0; save(); ui.pinFor = null; ui.screen = 'home'; SND.win(); render(); refreshInbox(); }
       else { SND.wrong(); toast(res.message || 'Mã chưa đúng, con thử lại nhé'); if (res.error === 'NO_USER') { ui.pinFor = null; S.kids = null; } render(); }
     }, function () { ui.busy = ''; ui.pin = ''; netError(); render(); });
   }
   function logoutLocal() { S.token = ''; S.me = null; S.queue = []; save(); ui.round = null; ui.pinFor = null; ui.pin = ''; ui.busy = ''; ui.screen = 'login'; render(); }
   function refreshMe() {
     if (!S.token) return;
-    api('me').then(function (res) { if (res.ok) { S.me = res.me; save(); if (['home', 'badges'].indexOf(ui.screen) >= 0 && !ui.busy) render(); } }, function () {});
+    api('me').then(function (res) { if (res.ok) { S.me = res.me; S.meFresh = true; save(); if (['home', 'badges'].indexOf(ui.screen) >= 0 && !ui.busy) render(); } }, function () {});
   }
   function refreshInbox(cb) {
     api('inbox').then(function (res) { if (res.ok) { ui.inbox = res.messages; if (cb) cb(); else if (ui.screen === 'home' && !ui.busy) render(); } }, function () { if (cb) cb(); });
@@ -402,7 +404,8 @@ window.KL_DATA = {
       '<button class="btn big orange" data-go="map">🚀 BẮT ĐẦU KHÁM PHÁ</button>' +
       '<button class="btn big purple" data-start="SMART">🧠 HỌC THÔNG MINH</button>' +
       '<div class="tile-row"><button class="tile" data-go="wallet">💰<span>Ví & đổi thưởng</span></button><button class="tile" data-go="badges">🏅<span>Huy hiệu</span></button><button class="tile" data-go="inbox">📬<span>Hộp thư' + (unread ? ' <b class="pill">' + unread + '</b>' : '') + '</span></button></div>' +
-      '<button class="link-btn" data-act="logout">Đổi bạn khác</button></div>';
+      '<button class="link-btn" data-act="logout">Đổi bạn khác</button><button class="link-btn" data-act="refresh">🔄 Tải lại</button>' +
+      '<p class="muted small" style="text-align:center;margin-top:10px">App ' + APP_VER + ' · Máy chủ: ' + (m.tasks ? 'bản mới ✓' : (S.meFresh ? '<b style="color:#d9480f">bản CŨ – Cha cần nâng phiên bản triển khai</b>' : 'đang kiểm tra...')) + '</p></div>';
   }
 
   // C2b. Bài Cha giao (8.0)
@@ -627,6 +630,7 @@ window.KL_DATA = {
         api('report', { roundId: rr.id, i: rq.i }).catch(function () {});
         return toast('Cảm ơn con! Cha sẽ kiểm tra câu này.');
       case 'redeem': return redeem();
+      case 'refresh': SND.tap(); toast('Đang tải lại...'); return location.reload();
       case 'asg-go': SND.tap(); return startAsg(ui.asgIntro.id);
     }
   });
@@ -638,7 +642,17 @@ window.KL_DATA = {
   }
   window.addEventListener('online', function () { flush(); });
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+    // 8.0.1: có bản app mới thì tự tải lại khi bé không đang làm bài
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (['home', 'login', 'map'].indexOf(ui.screen) >= 0 && !ui.busy && !S.queue.length) location.reload(); });
+  }
+  // 8.0.1: mở lại app từ nền (iPhone/iPad không tải lại trang) → lấy dữ liệu mới, kể cả Bài Cha giao
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !S.token) return;
+    refreshMe(); refreshInbox(); flush();
+    try { navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }); } catch (e) {}
+  });
   render();
   if (S.token) { refreshMe(); refreshInbox(); flush(); }
 })();
