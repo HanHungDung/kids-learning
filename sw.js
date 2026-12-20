@@ -1,6 +1,6 @@
 // Service worker: lưu tạm giao diện để mở được khi mất mạng.
 // Đổi số phiên bản mỗi lần cập nhật mã để máy tải bản mới.
-var CACHE = 'kl-v51';
+var CACHE = 'kl-v8';
 var FILES = ['./', 'index.html', 'manifest.webmanifest'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
